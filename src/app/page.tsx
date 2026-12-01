@@ -2,6 +2,7 @@ import Silk from "@/components/animated/Silk";
 import WarpText from "@/components/animated/WarpText";
 import GlassSurface from "@/components/animated/GlassSurface";
 import RegisterForm from "@/components/register/form/RegisterForm";
+import { Autocomplete } from "@base-ui/react";
 
 export default function Homepage() {
   return (
@@ -95,10 +96,10 @@ export default function Homepage() {
             </div>
           </div>
 
-          <div className="flex w-full items-center justify-center">
+          <div className="flex w-full min-w-0 items-center justify-center">
             <GlassSurface
-              width={544}
-              height={470}
+              width="100%"
+              height="auto"
               borderRadius={28}
               distortionScale={-180}
               displace={0.5}
@@ -112,7 +113,7 @@ export default function Homepage() {
           </div>
         </div>
         <div className="relative  border border-[#cab0ef24] bg-gradient-to-r from-[#8f47ca] via-[#c4a2e1] to-[#6e44d2]  mb-2.5 flex w-full flex-none flex-col-reverse items-center justify-between gap-1 rounded-2xl p-5 sm:flex-row sm:gap-4">
-          <div className=" gap-2 flex items-center ">
+          <div className=" gap-2 flex items-center  ">
             <div className="">
               {" "}
               <svg

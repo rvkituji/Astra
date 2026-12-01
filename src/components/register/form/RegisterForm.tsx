@@ -286,7 +286,7 @@ export default function RegisterForm() {
   }, []);
 
   return (
-    <div className="w-full p-5 sm:p-6">
+    <div className="w-full min-w-0 box-border p-4 sm:p-6">
       <div className="mb-7">
         <div className="relative flex items-center justify-between">
           <div className="absolute left-[16px] right-[16px] top-4 h-[2px] bg-[#34253F]">
@@ -331,7 +331,6 @@ export default function RegisterForm() {
           })}
         </div>
       </div>
-
       <form onSubmit={handleSubmit} noValidate>
         <div className="mb-6">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#FAF5FF]">
