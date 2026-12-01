@@ -97,8 +97,8 @@ export default function Homepage() {
 
           <div className="flex w-full items-center justify-center">
             <GlassSurface
-              width="100%"
-              height="auto"
+              width={544}
+              height={470}
               borderRadius={28}
               distortionScale={-180}
               displace={0.5}
