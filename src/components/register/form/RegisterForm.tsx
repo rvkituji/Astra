@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useEffect, type FormEvent, type ChangeEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
 import { z } from "zod";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -8,9 +14,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Check } from "lucide-react";
 import { STEPS, copy } from "@/constants/register";
-import { useRouter } from "next/navigation";
 
 const personalInfoSchema = z.object({
   firstName: z.string().trim().min(2, "Enter at least 2 letters."),
@@ -139,11 +144,14 @@ function EyeIcon({ visible }: { visible: boolean }) {
 }
 
 export default function RegisterForm() {
-  const router = useRouter();
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<FormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [photo, setPhoto] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const selectedPhotoRef = useRef<File | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -225,7 +233,7 @@ export default function RegisterForm() {
     setStep(targetStep);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!validateStep(step)) return;
@@ -235,13 +243,113 @@ export default function RegisterForm() {
       return;
     }
 
-    router.push("/profile-creating");
+    const selectedPhoto = selectedPhotoRef.current;
+
+    if (!selectedPhoto) {
+      setErrors((current) => ({
+        ...current,
+        profileImage: "Please choose a profile photo.",
+      }));
+      return;
+    }
+
+    setIsUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedPhoto);
+
+      const uploadResponse = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const uploadResult = await uploadResponse.json();
+
+      if (!uploadResponse.ok) {
+        throw new Error(uploadResult.error || "Photo upload failed.");
+      }
+
+      const registrationResponse = await fetch("/api/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          firstName: values.firstName,
+          lastName: values.lastName,
+          email: values.email,
+          password: values.password,
+          phoneNumber: values.phoneNumber,
+          dateOfBirth: values.dateOfBirth,
+          profileImage: uploadResult.pathname,
+        }),
+      });
+
+      const registrationResult = await registrationResponse.json();
+
+      if (!registrationResponse.ok) {
+        throw new Error(
+          registrationResult.error || "Registration could not be saved.",
+        );
+      }
+
+      setValues((current) => ({
+        ...current,
+        profileImage: uploadResult.pathname,
+      }));
+
+      setIsSuccess(true);
+    } catch (error) {
+      setErrors((current) => ({
+        ...current,
+        profileImage:
+          error instanceof Error ? error.message : "Something went wrong.",
+      }));
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      selectedPhotoRef.current = null;
+      setPhoto(null);
+
+      setErrors((current) => ({
+        ...current,
+        profileImage: "Only JPG, PNG, and WebP images are allowed.",
+      }));
+
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 4 * 1024 * 1024) {
+      selectedPhotoRef.current = null;
+      setPhoto(null);
+
+      setErrors((current) => ({
+        ...current,
+        profileImage: "Image must be smaller than 4 MB.",
+      }));
+
+      event.target.value = "";
+      return;
+    }
+
+    selectedPhotoRef.current = file;
+
+    setErrors((current) => ({
+      ...current,
+      profileImage: undefined,
+    }));
 
     const reader = new FileReader();
 
@@ -272,6 +380,17 @@ export default function RegisterForm() {
     }));
   };
 
+  const handleStartOver = () => {
+    setValues({ ...initialValues });
+    setStep(1);
+    setErrors({});
+    setPhoto(null);
+    selectedPhotoRef.current = null;
+    setIsSuccess(false);
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
+
   const selectedDate = values.dateOfBirth
     ? new Date(`${values.dateOfBirth}T00:00:00`)
     : undefined;
@@ -284,6 +403,33 @@ export default function RegisterForm() {
     date.setFullYear(date.getFullYear() - 13);
     setMaxBirthDate(date);
   }, []);
+
+  // SUCCESS SCREEN
+  if (isSuccess) {
+    return (
+      <div className="flex min-h-[500px] w-full flex-col items-center justify-center px-6 py-12 text-center">
+        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-[#DDB5FF]/40 bg-[#34253F]">
+          <Check size={42} strokeWidth={2} className="text-[#DDB5FF]" />
+        </div>
+
+        <h2 className="text-3xl font-bold text-[#F4EDFF] sm:text-[36px]">
+          You're all set!
+        </h2>
+
+        <p className="mt-3 max-w-sm text-[13px] leading-6 text-[#CDB9E5]">
+          Your profile has been created successfully. Welcome to Astra!
+        </p>
+
+        <button
+          type="button"
+          onClick={handleStartOver}
+          className="mt-8 h-11 rounded-lg border border-[#BE94FD] bg-gradient-to-r from-[#8f47ca] via-[#c4a2e1] to-[#6e44d2] px-10 text-[14px] font-bold text-[#261432] transition hover:brightness-110"
+        >
+          Start Over
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-w-0 box-border p-4 sm:p-6">
@@ -331,6 +477,7 @@ export default function RegisterForm() {
           })}
         </div>
       </div>
+
       <form onSubmit={handleSubmit} noValidate>
         <div className="mb-6">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#FAF5FF]">
@@ -617,17 +764,23 @@ export default function RegisterForm() {
                   </p>
 
                   <p className="mt-1 text-[10px] text-[#cdb9e5]">
-                    JPG, PNG or WebP - Up to 5 MB
+                    JPG, PNG or WebP - Up to 4 MB
                   </p>
                 </div>
 
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handlePhotoChange}
                   className="hidden"
                 />
               </label>
+
+              {errors.profileImage && (
+                <p className="mt-1 text-[11px] text-red-300">
+                  {errors.profileImage}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -637,7 +790,8 @@ export default function RegisterForm() {
             <button
               type="button"
               onClick={() => goToStep(step - 1)}
-              className="h-11 flex-1 rounded-lg border border-[#BE94FD] bg-[#34253F] text-[13px] font-bold text-[#FAF5FF] transition hover:bg-[#443050]"
+              disabled={isUploading}
+              className="h-11 flex-1 rounded-lg border border-[#BE94FD] bg-[#34253F] text-[13px] font-bold text-[#FAF5FF] transition hover:bg-[#443050] disabled:cursor-not-allowed disabled:opacity-60"
             >
               ← Back
             </button>
@@ -645,9 +799,14 @@ export default function RegisterForm() {
 
           <button
             type="submit"
-            className="h-11 flex-1 rounded-lg border border-[#BE94FD] bg-gradient-to-r from-[#8f47ca] via-[#c4a2e1] to-[#6e44d2] text-[14px] font-bold text-[#261432] transition hover:brightness-110"
+            disabled={isUploading}
+            className="h-11 flex-1 rounded-lg border border-[#BE94FD] bg-gradient-to-r from-[#8f47ca] via-[#c4a2e1] to-[#6e44d2] text-[14px] font-bold text-[#261432] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {step === 3 ? "Create my profile →" : "Continue →"}
+            {isUploading
+              ? "Uploading photo..."
+              : step === 3
+                ? "Create my profile →"
+                : "Continue →"}
           </button>
         </div>
 
