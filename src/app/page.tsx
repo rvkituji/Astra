@@ -2,7 +2,6 @@ import Silk from "@/components/animated/Silk";
 import WarpText from "@/components/animated/WarpText";
 import GlassSurface from "@/components/animated/GlassSurface";
 import RegisterForm from "@/components/register/form/RegisterForm";
-import { Autocomplete } from "@base-ui/react";
 
 export default function Homepage() {
   return (
@@ -106,7 +105,7 @@ export default function Homepage() {
               backgroundOpacity={0.1}
               backdrop={null}
               shape={null}
-              className="min-h-[470px] w-full max-w-[544px]"
+              className="h-[470px] w-full max-w-[544px]"
             >
               <RegisterForm />
             </GlassSurface>
